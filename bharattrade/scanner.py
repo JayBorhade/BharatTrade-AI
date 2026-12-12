@@ -37,7 +37,7 @@ def add_indicators(frame: pd.DataFrame) -> pd.DataFrame:
     return data
 
 
-def analyse_symbol(symbol: str, exchange: str = "NSE", period: str = "6mo") -> dict:
+def analyse_symbol(symbol: str, exchange: str = "NSE", period: str = "2y") -> dict:
     """Fetch and score one ticker using the latest completed available daily bar."""
     history = fetch_history(symbol, period=period, interval="1d", exchange=exchange)
     data = add_indicators(history).dropna(subset=["RSI14", "EMA50", "MACD_SIGNAL", "VOLUME_RATIO"])
