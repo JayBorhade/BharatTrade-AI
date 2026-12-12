@@ -1,26 +1,45 @@
 """Local transaction ledger and holdings calculations for paper/research tracking."""
 from __future__ import annotations
 
-import sqlite3
+import math
 from datetime import date
-from pathlib import Path
 
-from bharattrade.storage import DB_PATH, _connect
+from bharattrade.data_provider import normalize_symbol
+from bharattrade.storage import _connect
 
 
-def record_trade(symbol, side, quantity, price, trade_date=None, fees=0.0, db_path=None):
-    symbol = str(symbol).strip().upper()
+def record_trade(symbol, side, quantity, price, trade_date=None, fees=0.0,
+                 db_path=None, exchange="NSE"):
+    """Record a transaction using a canonical exchange ticker."""
+    ticker = normalize_symbol(str(symbol), exchange)
     side = str(side).strip().upper()
-    if not symbol:
-        raise ValueError("Symbol is required")
     if side not in {"BUY", "SELL"}:
         raise ValueError("Side must be BUY or SELL")
-    if isinstance(quantity, bool) or int(quantity) != quantity or quantity <= 0:
+
+    if isinstance(quantity, bool):
         raise ValueError("Quantity must be a positive whole number")
-    if price <= 0:
-        raise ValueError("Price must be greater than zero")
-    if fees < 0:
-        raise ValueError("Fees cannot be negative")
+    try:
+        numeric_quantity = float(quantity)
+    except (TypeError, ValueError):
+        raise ValueError("Quantity must be a positive whole number") from None
+    if not math.isfinite(numeric_quantity) or not numeric_quantity.is_integer() or numeric_quantity <= 0:
+        raise ValueError("Quantity must be a positive whole number")
+    quantity = int(numeric_quantity)
+
+    try:
+        price = float(price)
+    except (TypeError, ValueError):
+        raise ValueError("Price must be a finite number greater than zero") from None
+    if not math.isfinite(price) or price <= 0:
+        raise ValueError("Price must be a finite number greater than zero")
+
+    try:
+        fees = float(fees)
+    except (TypeError, ValueError):
+        raise ValueError("Fees must be a finite non-negative number") from None
+    if not math.isfinite(fees) or fees < 0:
+        raise ValueError("Fees must be a finite non-negative number")
+
     trade_date = str(trade_date or date.today().isoformat())
     try:
         date.fromisoformat(trade_date)
@@ -30,12 +49,12 @@ def record_trade(symbol, side, quantity, price, trade_date=None, fees=0.0, db_pa
     with _connect(db_path) as conn:
         _ensure_schema(conn)
         if side == "SELL":
-            qty_held = _quantity_held(conn, symbol)
+            qty_held = _quantity_held(conn, ticker)
             if quantity > qty_held:
-                raise ValueError(f"Cannot sell {quantity}; only {qty_held} shares of {symbol} are held")
+                raise ValueError(f"Cannot sell {quantity}; only {qty_held} shares of {ticker} are held")
         cur = conn.execute(
             "INSERT INTO portfolio_trades(symbol, side, quantity, price, fees, trade_date) VALUES(?,?,?,?,?,?)",
-            (symbol, side, int(quantity), float(price), float(fees), trade_date),
+            (ticker, side, quantity, price, fees, trade_date),
         )
         return cur.lastrowid
 
