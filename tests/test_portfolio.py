@@ -51,11 +51,21 @@ class PortfolioTests(unittest.TestCase):
                 ("TCS", "BUY", 0, 100, 0),
                 ("TCS", "BUY", 1, 0, 0),
                 ("TCS", "BUY", 1, 100, -1),
+                ("TCS", "BUY", 1, float("nan"), 0),
+                ("TCS", "BUY", 1, float("inf"), 0),
+                ("TCS", "BUY", 1, 100, float("nan")),
             ]
             for symbol, side, quantity, price, fees in invalid_trades:
                 with self.subTest(side=side, quantity=quantity, price=price, fees=fees):
                     with self.assertRaises(ValueError):
                         record_trade(symbol, side, quantity, price, fees=fees, db_path=db)
+
+    def test_plain_symbols_are_normalized_to_selected_exchange(self):
+        with tempfile.TemporaryDirectory() as folder:
+            db = Path(folder) / "portfolio.sqlite3"
+            record_trade("TCS", "BUY", 2, 100, db_path=db, exchange="BSE")
+            holding = get_portfolio(db)[0]
+            self.assertEqual(holding["symbol"], "TCS.BO")
 
     def test_trade_history_is_persisted(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -63,7 +73,7 @@ class PortfolioTests(unittest.TestCase):
             record_trade("RELIANCE", "BUY", 1, 1400, "2026-02-01", db_path=db)
             history = get_trade_history(db)
             self.assertEqual(len(history), 1)
-            self.assertEqual(history[0]["symbol"], "RELIANCE")
+            self.assertEqual(history[0]["symbol"], "RELIANCE.NS")
             self.assertEqual(history[0]["side"], "BUY")
 
 
