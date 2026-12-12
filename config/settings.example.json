@@ -1,0 +1,6 @@
+{
+  "market": {"exchange": "NSE", "currency": "INR", "timezone": "Asia/Kolkata", "open": "09:15", "close": "15:30"},
+  "execution": {"mode": "paper", "live_orders_enabled": false},
+  "risk": {"max_risk_per_trade_inr": 100, "max_daily_loss_inr": 300, "max_open_positions": 2},
+  "watchlist": ["RELIANCE", "TCS", "INFY", "ITC"]
+}
