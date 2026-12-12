@@ -1,67 +1,79 @@
 # BharatTrade AI
 
-A personal Indian-market trading research and paper-trading toolkit inspired by [day-trader-skill](https://github.com/Jakeschincariol/day-trader-skill).
+A local-first Indian-market trading research and paper-trading toolkit inspired by the upstream day-trader-skill project.
 
-## Current status
+## Current status — Data Infrastructure v2
 
-Scanner v1 is available for daily NSE/BSE equity research using Yahoo Finance data.
+The project runs locally on your computer. It does not require a VPS, public server, static IP, broker account or paid API for its current features. No live order placement is implemented.
 
-## Scanner features
+### Data options
 
-- NSE (.NS) and BSE (.BO) ticker normalization
-- Daily historical OHLCV data
-- RSI (14), EMA (20/50), MACD and 20-day relative volume
+- Local SQLite cache: historical OHLCV candles are stored in data/market_data.sqlite3 (ignored by Git).
+- CSV import: import historical OHLCV files and scan them offline.
+- Yahoo adapter: optional research-only fetch. Yahoo may delay, revise, restrict or rate-limit requests. HTTP 429 is detected and is not automatically retried.
+- Provider selection: auto uses local cache first and only fetches Yahoo on a cache miss; cache is offline-only; yahoo explicitly requests fresh data.
+
+### Windows setup
+
+    py -3 -m venv .venv
+    .\.venv\Scripts\Activate.ps1
+    python -m pip install --upgrade pip
+    pip install -e .
+
+### Commands
+
+    python -m bharattrade status
+
+    # Cache-first scan; Yahoo is used only if local cache is empty
+    python -m bharattrade scan --symbols RELIANCE,TCS,INFY
+
+    # Strictly offline scan
+    python -m bharattrade scan --exchange BSE --symbols RELIANCE,TCS --provider cache
+
+    # Force a fresh Yahoo request (may be rate-limited)
+    python -m bharattrade scan --symbols TCS --provider yahoo
+
+    # Import a CSV into local SQLite
+    python -m bharattrade import-csv --file .\data\TCS.csv --symbol TCS --exchange NSE
+
+    # Scan imported data without network access
+    python -m bharattrade scan --symbols TCS --provider cache
+
+CSV format (header names are case-insensitive):
+
+    Date,Open,High,Low,Close,Volume
+    2026-01-01,100,102,99,101,120000
+
+At least 50 daily candles are required by the technical scanner. Import your own licensed/exported historical data; ensure the symbol and exchange match the intended listing. Imported and cached data remain on your computer.
+
+## Scanner
+
+- NSE (.NS) and BSE (.BO) symbol normalization
+- Daily RSI (14), EMA (20/50), MACD and 20-day relative volume
 - Transparent bullish / neutral / bearish scoring with reasons
-- Per-symbol error handling so one unavailable ticker does not stop the scan
+- Per-symbol error handling
+- Local SQLite cache and CSV-based offline research
 
-Example:
+Yahoo's chart endpoint is an unofficial data source for this project, not a guaranteed or licensed real-time feed. Do not use it for live execution. Signals are not buy/sell recommendations.
 
-```powershell
-python -m bharattrade scan --symbols RELIANCE,TCS,INFY
-python -m bharattrade scan --exchange BSE --symbols RELIANCE,TCS
-```
+## Roadmap
 
-Yahoo Finance data may be delayed, incomplete, revised or unavailable for some symbols. The scanner uses daily candles and is intended for research and paper trading, not live intraday execution.
-
-## Goals
-
-- NSE/BSE stock scanning and watchlists
-- Technical setup detection (breakouts, opening-range, moving-average reclaim)
+- Configurable watchlists and scanner filters
 - Trade planning with entry, stop-loss, target and INR position sizing
-- Risk checks and daily loss limits
-- Historical backtesting and paper trading
-- Trade journal and performance summaries
-- Optional broker-data integration later
+- Backtesting with brokerage, taxes, slippage and corporate-action handling
+- Paper-trading ledger, journal and portfolio analytics
+- Optional broker-data integration only if it can be done without always-on infrastructure
 
 ## Safety
 
-Paper trading and research only by default. No live order placement is implemented. Signals are not guarantees or investment advice. Validate data quality, transaction costs, slippage and exchange rules before relying on results.
-
-## Windows setup
-
-Requires Python 3.10+ and Git.
-
-```powershell
-git clone https://github.com/JayBorhade/BharatTrade-AI.git
-cd BharatTrade-AI
-py -3 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-pip install -e .
-python -m bharattrade status
-python -m unittest discover -s tests -v
-```
+Research and paper trading only. No live order placement is implemented. Validate data quality, timestamps, corporate actions, transaction costs, slippage and exchange rules before relying on results.
 
 ## Layout
 
-```text
-bharattrade/       Core application package
-config/            Safe default settings
-data/              Local data (ignored by Git)
-tests/             Offline tests
-docs/              Design and adaptation notes
-```
+    bharattrade/       Core application package
+    config/            Safe default settings
+    data/              Local data and SQLite cache (ignored by Git)
+    tests/             Offline tests
+    docs/              Design and adaptation notes
 
-## Attribution
-
-This project takes architectural inspiration from the MIT-licensed [day-trader-skill](https://github.com/Jakeschincariol/day-trader-skill). US-market-specific modules are not copied wholesale; BharatTrade AI is being built as an India-focused adaptation. See `THIRD_PARTY_NOTICES.md`.
+See THIRD_PARTY_NOTICES.md for attribution and licensing notes.
