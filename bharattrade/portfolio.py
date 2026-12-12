@@ -233,6 +233,113 @@ def get_dividend_summary(db_path=None):
     return list(grouped.values())
 
 
+def get_portfolio_insights(db_path=None):
+    """Return deterministic, ledger-based per-symbol performance observations.
+
+    Open-position returns require locally cached closes. Dividend cash is attributed
+    to the recorded ticker, but is not treated as a yield because ex-date eligibility
+    and historical invested capital are not modelled.
+    """
+    holdings = get_portfolio(db_path)
+    dividends = get_dividend_history(db_path)
+    by_symbol = {}
+
+    for holding in holdings:
+        by_symbol[holding["symbol"]] = {
+            "symbol": holding["symbol"],
+            "quantity": holding["quantity"],
+            "invested": holding["invested"],
+            "last_price": holding["last_price"],
+            "market_value": holding["market_value"],
+            "unrealised_pnl": holding["unrealised_pnl"],
+            "unrealised_return_pct": (
+                holding["unrealised_pnl"] / holding["invested"] * 100.0
+                if holding["unrealised_pnl"] is not None and holding["invested"] > 0
+                else None
+            ),
+            "realised_pnl": holding["realised_pnl"],
+            "dividend_gross": 0.0,
+            "dividend_tax": 0.0,
+            "dividend_net": 0.0,
+        }
+
+    for dividend in dividends:
+        item = by_symbol.setdefault(dividend["symbol"], {
+            "symbol": dividend["symbol"], "quantity": 0, "invested": 0.0,
+            "last_price": None, "market_value": None, "unrealised_pnl": None,
+            "unrealised_return_pct": None, "realised_pnl": 0.0,
+            "dividend_gross": 0.0, "dividend_tax": 0.0, "dividend_net": 0.0,
+        })
+        item["dividend_gross"] += dividend["gross"]
+        item["dividend_tax"] += dividend["tax_withheld"]
+        item["dividend_net"] += dividend["net"]
+
+    symbols = sorted(by_symbol.values(), key=lambda item: item["symbol"])
+    priced_open = [
+        item for item in symbols
+        if item["quantity"] > 0 and item["unrealised_return_pct"] is not None
+    ]
+    dividend_symbols = [item for item in symbols if item["dividend_net"] > 0]
+    allocations = [
+        item for item in priced_open if item["market_value"] is not None
+    ]
+    total_market_value = sum(item["market_value"] for item in allocations)
+    largest_allocation = max(allocations, key=lambda item: item["market_value"], default=None)
+    strongest = max(priced_open, key=lambda item: item["unrealised_return_pct"], default=None)
+    weakest = min(priced_open, key=lambda item: item["unrealised_return_pct"], default=None)
+    dividend_leader = max(dividend_symbols, key=lambda item: item["dividend_net"], default=None)
+
+    for item in symbols:
+        item["allocation_pct"] = (
+            item["market_value"] / total_market_value * 100.0
+            if item["market_value"] is not None and total_market_value > 0
+            else None
+        )
+
+    observations = []
+    unpriced = sum(1 for item in symbols if item["quantity"] > 0 and item["market_value"] is None)
+    if not symbols:
+        observations.append("No portfolio transactions or dividend records are available yet.")
+    if unpriced:
+        observations.append(
+            f"{unpriced} open position(s) lack cached closing prices; return and allocation analysis is incomplete."
+        )
+    if largest_allocation and total_market_value > 0:
+        weight = largest_allocation["market_value"] / total_market_value * 100.0
+        if weight >= 40.0:
+            observations.append(
+                f"{largest_allocation['symbol']} represents {weight:.1f}% of priced holdings; concentration is high."
+            )
+    if weakest and weakest["unrealised_return_pct"] < 0:
+        observations.append(
+            f"{weakest['symbol']} has the weakest cached open-position return ({weakest['unrealised_return_pct']:.2f}%)."
+        )
+    if strongest and strongest["unrealised_return_pct"] > 0:
+        observations.append(
+            f"{strongest['symbol']} has the strongest cached open-position return ({strongest['unrealised_return_pct']:.2f}%)."
+        )
+    if not observations:
+        observations.append("No threshold-based portfolio observations were triggered.")
+
+    return {
+        "summary": {
+            "tracked_symbols": len(symbols),
+            "open_positions": sum(1 for item in symbols if item["quantity"] > 0),
+            "priced_open_positions": len(priced_open),
+            "unpriced_open_positions": unpriced,
+            "net_dividends": sum(item["dividend_net"] for item in symbols),
+        },
+        "symbols": symbols,
+        "leaders": {
+            "strongest_open_return": strongest,
+            "weakest_open_return": weakest,
+            "largest_allocation": largest_allocation,
+            "dividend_leader": dividend_leader,
+        },
+        "observations": observations,
+    }
+
+
 def get_portfolio_analytics(db_path=None):
     """Return portfolio-level performance, allocation and trade statistics.
 
