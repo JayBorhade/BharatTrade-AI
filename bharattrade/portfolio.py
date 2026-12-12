@@ -145,3 +145,89 @@ def get_trade_history(db_path=None):
          "quantity": r[4], "price": r[5], "fees": r[6]}
         for r in rows
     ]
+
+
+
+def record_dividend(symbol, amount_per_share, shares, payment_date=None,
+                    tax_withheld=0.0, db_path=None, exchange="NSE"):
+    """Record a cash dividend received; this does not alter share quantity."""
+    ticker = normalize_symbol(str(symbol), exchange)
+    if isinstance(shares, bool):
+        raise ValueError("Shares must be a positive whole number")
+    try:
+        numeric_shares = float(shares)
+    except (TypeError, ValueError):
+        raise ValueError("Shares must be a positive whole number") from None
+    if not math.isfinite(numeric_shares) or not numeric_shares.is_integer() or numeric_shares <= 0:
+        raise ValueError("Shares must be a positive whole number")
+    shares = int(numeric_shares)
+
+    try:
+        amount_per_share = float(amount_per_share)
+    except (TypeError, ValueError):
+        raise ValueError("Dividend per share must be a finite number greater than zero") from None
+    if not math.isfinite(amount_per_share) or amount_per_share <= 0:
+        raise ValueError("Dividend per share must be a finite number greater than zero")
+
+    try:
+        tax_withheld = float(tax_withheld)
+    except (TypeError, ValueError):
+        raise ValueError("Tax withheld must be a finite non-negative number") from None
+    gross = amount_per_share * shares
+    if not math.isfinite(tax_withheld) or tax_withheld < 0 or tax_withheld > gross:
+        raise ValueError("Tax withheld must be between zero and the gross dividend")
+
+    payment_date = str(payment_date or date.today().isoformat())
+    try:
+        date.fromisoformat(payment_date)
+    except ValueError as exc:
+        raise ValueError("Payment date must use YYYY-MM-DD") from exc
+
+    with _connect(db_path) as conn:
+        _ensure_dividend_schema(conn)
+        cur = conn.execute(
+            "INSERT INTO portfolio_dividends(symbol, amount_per_share, shares, tax_withheld, payment_date) "
+            "VALUES(?,?,?,?,?)",
+            (ticker, amount_per_share, shares, tax_withheld, payment_date),
+        )
+        return cur.lastrowid
+
+
+def _ensure_dividend_schema(conn):
+    conn.execute("""CREATE TABLE IF NOT EXISTS portfolio_dividends (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        symbol TEXT NOT NULL,
+        amount_per_share REAL NOT NULL CHECK(amount_per_share > 0),
+        shares INTEGER NOT NULL CHECK(shares > 0),
+        tax_withheld REAL NOT NULL DEFAULT 0 CHECK(tax_withheld >= 0),
+        payment_date TEXT NOT NULL
+    )""")
+
+
+def get_dividend_history(db_path=None):
+    with _connect(db_path) as conn:
+        _ensure_dividend_schema(conn)
+        rows = conn.execute(
+            "SELECT id, payment_date, symbol, amount_per_share, shares, "
+            "amount_per_share * shares, tax_withheld "
+            "FROM portfolio_dividends ORDER BY payment_date, id"
+        ).fetchall()
+    return [
+        {"id": r[0], "date": r[1], "symbol": r[2], "amount_per_share": r[3],
+         "shares": r[4], "gross": r[5], "tax_withheld": r[6], "net": r[5] - r[6]}
+        for r in rows
+    ]
+
+
+def get_dividend_summary(db_path=None):
+    """Return cash dividends grouped by calendar year and symbol."""
+    rows = get_dividend_history(db_path)
+    grouped = {}
+    for row in rows:
+        key = (row["date"][:4], row["symbol"])
+        item = grouped.setdefault(key, {"year": key[0], "symbol": key[1],
+                                        "gross": 0.0, "tax_withheld": 0.0, "net": 0.0})
+        item["gross"] += row["gross"]
+        item["tax_withheld"] += row["tax_withheld"]
+        item["net"] += row["net"]
+    return list(grouped.values())
