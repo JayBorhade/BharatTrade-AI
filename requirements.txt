@@ -1,0 +1,2 @@
+# Core runtime uses the Python standard library.
+# Optional data/analysis dependencies will be added after provider selection.
