@@ -1,15 +1,30 @@
 """Local SQLite storage for historical market candles."""
 from __future__ import annotations
+
 import sqlite3
+from contextlib import contextmanager
 from pathlib import Path
+
 import pandas as pd
 
 DB_PATH = Path(__file__).resolve().parent.parent / "data" / "market_data.sqlite3"
 
+
+@contextmanager
 def _connect(db_path=None):
+    """Yield a SQLite connection and always close it after the transaction."""
     path = Path(db_path) if db_path else DB_PATH
     path.parent.mkdir(parents=True, exist_ok=True)
-    return sqlite3.connect(path)
+    conn = sqlite3.connect(path)
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
 
 def save_history(symbol, frame, source="unknown", db_path=None):
     required = ["Open", "High", "Low", "Close", "Volume"]
@@ -36,15 +51,18 @@ def save_history(symbol, frame, source="unknown", db_path=None):
             open=excluded.open, high=excluded.high, low=excluded.low,
             close=excluded.close, volume=excluded.volume, source=excluded.source""", rows)
 
+
 def load_history(symbol, db_path=None):
     with _connect(db_path) as conn:
-        exists = conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='candles'").fetchone()
+        exists = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='candles'"
+        ).fetchone()
         if not exists:
             return pd.DataFrame()
         rows = conn.execute("""SELECT date,open,high,low,close,volume FROM candles
             WHERE symbol=? ORDER BY date""", (symbol.upper(),)).fetchall()
     if not rows:
         return pd.DataFrame()
-    frame = pd.DataFrame(rows, columns=["Date","Open","High","Low","Close","Volume"])
+    frame = pd.DataFrame(rows, columns=["Date", "Open", "High", "Low", "Close", "Volume"])
     frame["Date"] = pd.to_datetime(frame["Date"])
     return frame.set_index("Date")
