@@ -3,7 +3,9 @@ from __future__ import annotations
 import argparse
 from datetime import datetime
 from zoneinfo import ZoneInfo
+
 IST = ZoneInfo("Asia/Kolkata")
+
 
 def show_status():
     now = datetime.now(IST)
@@ -13,6 +15,7 @@ def show_status():
     print("Normal session: 09:15-15:30 IST (holidays/special sessions apply)")
     print("Execution: PAPER / NO LIVE ORDERS")
     print("Data: local SQLite cache + CSV import + optional Yahoo research adapter")
+
 
 def run_scan(symbols, exchange, provider="auto", refresh=False):
     from bharattrade.scanner import scan_watchlist
@@ -34,26 +37,80 @@ def run_scan(symbols, exchange, provider="auto", refresh=False):
         print("  " + "; ".join(item["reasons"]))
     print("\nSignals are technical observations, not buy/sell recommendations.")
 
+
 def run_csv_import(file_path, symbol, exchange):
     from bharattrade.data_provider import import_csv_history
     count = import_csv_history(file_path, symbol, exchange)
     print(f"Imported {count} candles for {symbol.upper()} ({exchange}) into the local SQLite cache.")
 
+
+def run_portfolio_add(symbol, side, quantity, price, fees, trade_date):
+    from bharattrade.portfolio import record_trade
+    trade_id = record_trade(symbol, side, quantity, price, trade_date, fees)
+    print(f"Recorded {side} {quantity} {symbol.upper()} at ₹{price:.2f} (trade #{trade_id}).")
+
+
+def run_portfolio_show():
+    from bharattrade.portfolio import get_portfolio
+    holdings = get_portfolio()
+    print("\nBharatTrade AI Portfolio | INR | Local ledger")
+    if not holdings:
+        print("No open holdings yet. Add a BUY trade to get started.")
+        return
+    print(f"{'SYMBOL':<12} {'QTY':>6} {'AVG COST':>12} {'LAST':>12} {'VALUE':>13} {'UNREAL P&L':>13} {'REALISED':>12}")
+    print("-" * 86)
+    for h in holdings:
+        last = f"{h['last_price']:.2f}" if h["last_price"] is not None else "N/A"
+        value = f"{h['market_value']:.2f}" if h["market_value"] is not None else "N/A"
+        unreal = f"{h['unrealised_pnl']:.2f}" if h["unrealised_pnl"] is not None else "N/A"
+        print(f"{h['symbol']:<12} {h['quantity']:>6} {h['average_cost']:>12.2f} "
+              f"{last:>12} {value:>13} {unreal:>13} {h['realised_pnl']:>12.2f}")
+    print("\nLast price comes from your local candle cache, not a live quote.")
+    print("P&L excludes taxes and statutory charges unless you enter them as fees.")
+
+
+def run_portfolio_history():
+    from bharattrade.portfolio import get_trade_history
+    rows = get_trade_history()
+    print("\nPortfolio trade history")
+    if not rows:
+        print("No trades recorded.")
+        return
+    print(f"{'DATE':<12} {'SYMBOL':<12} {'SIDE':<6} {'QTY':>6} {'PRICE':>12} {'FEES':>10}")
+    print("-" * 62)
+    for trade in rows:
+        print(f"{trade['date']:<12} {trade['symbol']:<12} {trade['side']:<6} "
+              f"{trade['quantity']:>6} {trade['price']:>12.2f} {trade['fees']:>10.2f}")
+
+
 def main():
     parser = argparse.ArgumentParser(description="BharatTrade AI - Indian market research toolkit")
-    parser.add_argument("--version", action="version", version="BharatTrade AI 0.3.0")
+    parser.add_argument("--version", action="version", version="BharatTrade AI 0.4.0")
     subs = parser.add_subparsers(dest="command")
     subs.add_parser("status", help="Show configuration and execution mode")
     scan = subs.add_parser("scan", help="Scan comma-separated NSE/BSE tickers")
     scan.add_argument("--symbols", required=True, help="Example: RELIANCE,TCS,INFY")
-    scan.add_argument("--exchange", choices=("NSE","BSE"), default="NSE")
-    scan.add_argument("--provider", choices=("auto","cache","yahoo"), default="auto",
+    scan.add_argument("--exchange", choices=("NSE", "BSE"), default="NSE")
+    scan.add_argument("--provider", choices=("auto", "cache", "yahoo"), default="auto",
                       help="auto uses local cache first; cache is offline-only; yahoo fetches fresh data")
     scan.add_argument("--refresh", action="store_true", help="Force a fresh Yahoo request and update cache")
     imp = subs.add_parser("import-csv", help="Import OHLCV candles from a CSV file")
     imp.add_argument("--file", required=True, help="CSV with Date,Open,High,Low,Close,Volume")
     imp.add_argument("--symbol", required=True, help="Ticker without exchange suffix, e.g. TCS")
-    imp.add_argument("--exchange", choices=("NSE","BSE"), default="NSE")
+    imp.add_argument("--exchange", choices=("NSE", "BSE"), default="NSE")
+
+    portfolio = subs.add_parser("portfolio", help="Track paper trades and portfolio P&L")
+    portfolio_sub = portfolio.add_subparsers(dest="portfolio_command", required=True)
+    add = portfolio_sub.add_parser("add", help="Record a BUY or SELL transaction")
+    add.add_argument("--symbol", required=True, help="Ticker, e.g. TCS or TCS.NS")
+    add.add_argument("--side", required=True, choices=("BUY", "SELL"))
+    add.add_argument("--quantity", required=True, type=int)
+    add.add_argument("--price", required=True, type=float, help="Execution price in INR")
+    add.add_argument("--fees", type=float, default=0.0, help="Brokerage/charges in INR")
+    add.add_argument("--date", dest="trade_date", help="Trade date YYYY-MM-DD (defaults to today)")
+    portfolio_sub.add_parser("show", help="Show current holdings and P&L")
+    portfolio_sub.add_parser("history", help="Show recorded transactions")
+
     args = parser.parse_args()
     if args.command in (None, "status"):
         show_status()
@@ -61,6 +118,14 @@ def main():
         run_scan(args.symbols, args.exchange, args.provider, args.refresh)
     elif args.command == "import-csv":
         run_csv_import(args.file, args.symbol, args.exchange)
+    elif args.command == "portfolio":
+        if args.portfolio_command == "add":
+            run_portfolio_add(args.symbol, args.side, args.quantity, args.price, args.fees, args.trade_date)
+        elif args.portfolio_command == "show":
+            run_portfolio_show()
+        elif args.portfolio_command == "history":
+            run_portfolio_history()
+
 
 if __name__ == "__main__":
     main()
