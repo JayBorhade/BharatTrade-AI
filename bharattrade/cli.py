@@ -142,6 +142,53 @@ def run_portfolio_analytics():
         print("\nNote: Combined P&L excludes unrealised P&L for positions without cached prices.")
     print("Trading statistics are ledger estimates, not tax or broker statements.")
 
+
+def run_portfolio_insights():
+    from bharattrade.portfolio import get_portfolio_insights
+    report = get_portfolio_insights()
+    summary = report["summary"]
+    leaders = report["leaders"]
+
+    print("\\nBharatTrade AI | Portfolio Insights")
+    print("Per-symbol observations from your local ledger and cached daily closes")
+    print("-" * 66)
+    print(f"Tracked symbols: {summary['tracked_symbols']} | Open positions: {summary['open_positions']}")
+    print(f"Priced / unpriced open positions: {summary['priced_open_positions']} / "
+          f"{summary['unpriced_open_positions']}")
+    print(f"Recorded net dividends: ₹{summary['net_dividends']:,.2f}")
+
+    def label(item, value_key, formatter):
+        if item is None:
+            return "N/A"
+        return f"{item['symbol']} ({formatter(item[value_key])})"
+
+    print("\\nPerformance leaders (open positions only)")
+    print("Strongest cached return: " + label(
+        leaders["strongest_open_return"], "unrealised_return_pct", lambda value: f"{value:.2f}%"))
+    print("Weakest cached return:   " + label(
+        leaders["weakest_open_return"], "unrealised_return_pct", lambda value: f"{value:.2f}%"))
+    print("Largest allocation:      " + label(
+        leaders["largest_allocation"], "allocation_pct", lambda value: f"{value:.2f}%"))
+    print("Most net dividends:      " + label(
+        leaders["dividend_leader"], "dividend_net", lambda value: f"₹{value:,.2f}"))
+
+    if report["symbols"]:
+        print("\\nPer-symbol breakdown")
+        print(f"{'SYMBOL':<12} {'QTY':>6} {'UNREAL %':>10} {'REALISED':>12} "
+              f"{'DIVIDENDS':>12} {'WEIGHT':>9}")
+        print("-" * 66)
+        for item in report["symbols"]:
+            ret = f"{item['unrealised_return_pct']:.2f}" if item["unrealised_return_pct"] is not None else "N/A"
+            weight = f"{item['allocation_pct']:.2f}%" if item["allocation_pct"] is not None else "N/A"
+            print(f"{item['symbol']:<12} {item['quantity']:>6} {ret:>10} "
+                  f"{item['realised_pnl']:>12,.2f} {item['dividend_net']:>12,.2f} {weight:>9}")
+
+    print("\\nObservations")
+    for note in report["observations"]:
+        print(f"- {note}")
+    print("These are descriptive observations, not buy/sell recommendations.")
+
+
 def run_portfolio_history():
     from bharattrade.portfolio import get_trade_history
     rows = get_trade_history()
@@ -158,7 +205,7 @@ def run_portfolio_history():
 
 def main():
     parser = argparse.ArgumentParser(description="BharatTrade AI - Indian market research toolkit")
-    parser.add_argument("--version", action="version", version="BharatTrade AI 0.6.0")
+    parser.add_argument("--version", action="version", version="BharatTrade AI 0.7.0")
     subs = parser.add_subparsers(dest="command")
     subs.add_parser("status", help="Show configuration and execution mode")
     scan = subs.add_parser("scan", help="Scan comma-separated NSE/BSE tickers")
@@ -197,6 +244,7 @@ def main():
     div_add.add_argument("--exchange", choices=("NSE", "BSE"), default="NSE")
     portfolio_sub.add_parser("dividends", help="Show dividend payment history and totals")
     portfolio_sub.add_parser("analytics", help="Show allocation, performance and trading statistics")
+    portfolio_sub.add_parser("insights", help="Show per-symbol performance observations")
 
     args = parser.parse_args()
     if args.command in (None, "status"):
@@ -220,6 +268,8 @@ def main():
             run_portfolio_dividends()
         elif args.portfolio_command == "analytics":
             run_portfolio_analytics()
+        elif args.portfolio_command == "insights":
+            run_portfolio_insights()
 
 
 if __name__ == "__main__":
