@@ -149,7 +149,7 @@ def run_portfolio_insights():
     summary = report["summary"]
     leaders = report["leaders"]
 
-    print("\\nBharatTrade AI | Portfolio Insights")
+    print("\nBharatTrade AI | Portfolio Insights")
     print("Per-symbol observations from your local ledger and cached daily closes")
     print("-" * 66)
     print(f"Tracked symbols: {summary['tracked_symbols']} | Open positions: {summary['open_positions']}")
@@ -162,7 +162,7 @@ def run_portfolio_insights():
             return "N/A"
         return f"{item['symbol']} ({formatter(item[value_key])})"
 
-    print("\\nPerformance leaders (open positions only)")
+    print("\nPerformance leaders (open positions only)")
     print("Strongest cached return: " + label(
         leaders["strongest_open_return"], "unrealised_return_pct", lambda value: f"{value:.2f}%"))
     print("Weakest cached return:   " + label(
@@ -173,7 +173,7 @@ def run_portfolio_insights():
         leaders["dividend_leader"], "dividend_net", lambda value: f"₹{value:,.2f}"))
 
     if report["symbols"]:
-        print("\\nPer-symbol breakdown")
+        print("\nPer-symbol breakdown")
         print(f"{'SYMBOL':<12} {'QTY':>6} {'UNREAL %':>10} {'REALISED':>12} "
               f"{'DIVIDENDS':>12} {'WEIGHT':>9}")
         print("-" * 66)
@@ -183,7 +183,7 @@ def run_portfolio_insights():
             print(f"{item['symbol']:<12} {item['quantity']:>6} {ret:>10} "
                   f"{item['realised_pnl']:>12,.2f} {item['dividend_net']:>12,.2f} {weight:>9}")
 
-    print("\\nObservations")
+    print("\nObservations")
     for note in report["observations"]:
         print(f"- {note}")
     print("These are descriptive observations, not buy/sell recommendations.")
