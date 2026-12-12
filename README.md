@@ -82,6 +82,10 @@ Portfolio P&L is an estimate based on entered transactions and the latest locall
 
 Yahoo's chart endpoint is an unofficial data source for this project, not a guaranteed or licensed real-time feed. Do not use it for live execution. Signals are not buy/sell recommendations.
 
+## Portfolio analytics
+
+Run `python -m bharattrade portfolio analytics` to view open cost basis, cached market value, realised and unrealised P&L, net recorded dividends, holding allocation weights, and sell-record trading statistics. Unrealised P&L and allocation only include holdings with locally cached closing prices. Win rate treats each SELL record as one exit observation. Figures are ledger estimates, not live broker or tax statements.
+
 ## Dividend ledger
 
 - Record cash dividends received per share and eligible share count
