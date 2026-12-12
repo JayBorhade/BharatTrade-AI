@@ -4,7 +4,10 @@ from pathlib import Path
 
 import pandas as pd
 
-from bharattrade.portfolio import get_portfolio, get_trade_history, record_trade
+from bharattrade.portfolio import (
+    get_dividend_history, get_dividend_summary, get_portfolio,
+    get_trade_history, record_dividend, record_trade,
+)
 from bharattrade.storage import save_history
 
 
@@ -66,6 +69,45 @@ class PortfolioTests(unittest.TestCase):
             record_trade("TCS", "BUY", 2, 100, db_path=db, exchange="BSE")
             holding = get_portfolio(db)[0]
             self.assertEqual(holding["symbol"], "TCS.BO")
+
+    def test_dividend_record_and_net_cash_calculation(self):
+        with tempfile.TemporaryDirectory() as folder:
+            db = Path(folder) / "portfolio.sqlite3"
+            record_dividend("ITC", 6.5, 4, "2026-07-10", tax_withheld=2.0, db_path=db)
+            rows = get_dividend_history(db)
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]["symbol"], "ITC.NS")
+            self.assertEqual(rows[0]["gross"], 26.0)
+            self.assertEqual(rows[0]["tax_withheld"], 2.0)
+            self.assertEqual(rows[0]["net"], 24.0)
+
+    def test_dividend_summary_groups_by_year_and_symbol(self):
+        with tempfile.TemporaryDirectory() as folder:
+            db = Path(folder) / "portfolio.sqlite3"
+            record_dividend("ITC", 5, 10, "2026-06-01", db_path=db)
+            record_dividend("ITC", 2, 10, "2026-11-01", tax_withheld=3, db_path=db)
+            record_dividend("TCS", 10, 2, "2026-11-01", db_path=db)
+            summary = get_dividend_summary(db)
+            self.assertEqual(len(summary), 2)
+            itc = next(item for item in summary if item["symbol"] == "ITC.NS")
+            self.assertEqual(itc["gross"], 70.0)
+            self.assertEqual(itc["tax_withheld"], 3.0)
+            self.assertEqual(itc["net"], 67.0)
+
+    def test_rejects_invalid_dividend_values(self):
+        with tempfile.TemporaryDirectory() as folder:
+            db = Path(folder) / "portfolio.sqlite3"
+            invalid = [
+                ("ITC", 0, 10, 0),
+                ("ITC", float("nan"), 10, 0),
+                ("ITC", 5, 0, 0),
+                ("ITC", 5, 10, -1),
+                ("ITC", 5, 10, 51),
+            ]
+            for symbol, per_share, shares, tax in invalid:
+                with self.subTest(per_share=per_share, shares=shares, tax=tax):
+                    with self.assertRaises(ValueError):
+                        record_dividend(symbol, per_share, shares, tax_withheld=tax, db_path=db)
 
     def test_trade_history_is_persisted(self):
         with tempfile.TemporaryDirectory() as folder:
