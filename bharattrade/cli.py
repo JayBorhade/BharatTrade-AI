@@ -70,6 +70,35 @@ def run_portfolio_show():
     print("P&L excludes taxes and statutory charges unless you enter them as fees.")
 
 
+def run_portfolio_dividend_add(symbol, amount_per_share, shares, payment_date, tax_withheld, exchange):
+    from bharattrade.portfolio import record_dividend
+    dividend_id = record_dividend(symbol, amount_per_share, shares, payment_date,
+                                  tax_withheld, exchange=exchange)
+    gross = amount_per_share * shares
+    print(f"Recorded dividend for {symbol.upper()}: gross ₹{gross:.2f}, "
+          f"net ₹{gross - tax_withheld:.2f} (record #{dividend_id}).")
+
+
+def run_portfolio_dividends():
+    from bharattrade.portfolio import get_dividend_history, get_dividend_summary
+    rows = get_dividend_history()
+    print("\\nPortfolio cash dividends | Local ledger")
+    if not rows:
+        print("No dividends recorded.")
+        return
+    print(f"{'DATE':<12} {'SYMBOL':<12} {'SHARES':>8} {'PER SHARE':>12} {'GROSS':>12} {'TAX':>10} {'NET':>12}")
+    print("-" * 82)
+    for item in rows:
+        print(f"{item['date']:<12} {item['symbol']:<12} {item['shares']:>8} "
+              f"{item['amount_per_share']:>12.2f} {item['gross']:>12.2f} "
+              f"{item['tax_withheld']:>10.2f} {item['net']:>12.2f}")
+    summaries = get_dividend_summary()
+    gross_total = sum(item["gross"] for item in summaries)
+    tax_total = sum(item["tax_withheld"] for item in summaries)
+    print("-" * 82)
+    print(f"TOTAL CASH DIVIDENDS: gross ₹{gross_total:.2f} | tax ₹{tax_total:.2f} | net ₹{gross_total-tax_total:.2f}")
+
+
 def run_portfolio_history():
     from bharattrade.portfolio import get_trade_history
     rows = get_trade_history()
@@ -113,6 +142,17 @@ def main():
                      help="Used when the symbol has no .NS or .BO suffix (default: NSE)")
     portfolio_sub.add_parser("show", help="Show current holdings and P&L")
     portfolio_sub.add_parser("history", help="Show recorded transactions")
+    dividend = portfolio_sub.add_parser("dividend", help="Record a cash dividend received")
+    dividend_sub = dividend.add_subparsers(dest="dividend_command", required=True)
+    div_add = dividend_sub.add_parser("add", help="Add a dividend payment to the local ledger")
+    div_add.add_argument("--symbol", required=True, help="Ticker, e.g. ITC")
+    div_add.add_argument("--per-share", required=True, type=float, dest="amount_per_share")
+    div_add.add_argument("--shares", required=True, type=int)
+    div_add.add_argument("--date", dest="payment_date", help="Payment date YYYY-MM-DD (defaults to today)")
+    div_add.add_argument("--tax", type=float, default=0.0, dest="tax_withheld",
+                         help="Tax withheld in INR, if applicable")
+    div_add.add_argument("--exchange", choices=("NSE", "BSE"), default="NSE")
+    portfolio_sub.add_parser("dividends", help="Show dividend payment history and totals")
 
     args = parser.parse_args()
     if args.command in (None, "status"):
@@ -129,6 +169,11 @@ def main():
             run_portfolio_show()
         elif args.portfolio_command == "history":
             run_portfolio_history()
+        elif args.portfolio_command == "dividend" and args.dividend_command == "add":
+            run_portfolio_dividend_add(args.symbol, args.amount_per_share, args.shares,
+                                       args.payment_date, args.tax_withheld, args.exchange)
+        elif args.portfolio_command == "dividends":
+            run_portfolio_dividends()
 
 
 if __name__ == "__main__":
