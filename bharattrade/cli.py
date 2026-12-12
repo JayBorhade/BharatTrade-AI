@@ -218,6 +218,8 @@ def main():
                                        args.payment_date, args.tax_withheld, args.exchange)
         elif args.portfolio_command == "dividends":
             run_portfolio_dividends()
+        elif args.portfolio_command == "analytics":
+            run_portfolio_analytics()
 
 
 if __name__ == "__main__":
