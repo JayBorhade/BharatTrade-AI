@@ -231,3 +231,94 @@ def get_dividend_summary(db_path=None):
         item["tax_withheld"] += row["tax_withheld"]
         item["net"] += row["net"]
     return list(grouped.values())
+
+
+def get_portfolio_analytics(db_path=None):
+    """Return portfolio-level performance, allocation and trade statistics.
+
+    Market values use the latest locally cached daily close. No live prices are fetched.
+    Realised trade outcomes use the same weighted-average-cost method as get_portfolio.
+    """
+    holdings = get_portfolio(db_path)
+    dividends = get_dividend_history(db_path)
+
+    priced = [item for item in holdings if item["market_value"] is not None]
+    priced_value = sum(item["market_value"] for item in priced)
+    open_cost = sum(item["invested"] for item in holdings)
+    unrealised = sum(item["unrealised_pnl"] for item in priced)
+    unpriced_count = sum(1 for item in holdings if item["market_value"] is None)
+    realised = sum(item["realised_pnl"] for item in holdings)
+    dividend_gross = sum(item["gross"] for item in dividends)
+    dividend_tax = sum(item["tax_withheld"] for item in dividends)
+    dividend_net = dividend_gross - dividend_tax
+
+    allocations = []
+    for item in sorted(priced, key=lambda row: row["market_value"], reverse=True):
+        allocations.append({
+            "symbol": item["symbol"],
+            "market_value": item["market_value"],
+            "allocation_pct": (item["market_value"] / priced_value * 100.0) if priced_value else 0.0,
+            "unrealised_pnl": item["unrealised_pnl"],
+        })
+
+    with _connect(db_path) as conn:
+        _ensure_schema(conn)
+        trades = conn.execute(
+            "SELECT symbol, side, quantity, price, fees FROM portfolio_trades ORDER BY trade_date, id"
+        ).fetchall()
+
+    states = {}
+    sell_count = wins = losses = breakeven = 0
+    realised_from_sells = 0.0
+    gross_profit = gross_loss = 0.0
+    for symbol, side, quantity, price, fees in trades:
+        state = states.setdefault(symbol, {"quantity": 0, "cost": 0.0})
+        if side == "BUY":
+            state["quantity"] += quantity
+            state["cost"] += quantity * price + fees
+            continue
+        if quantity > state["quantity"]:
+            raise ValueError(f"Ledger inconsistency: sells exceed buys for {symbol}")
+        average_cost = state["cost"] / state["quantity"] if state["quantity"] else 0.0
+        outcome = quantity * (price - average_cost) - fees
+        sell_count += 1
+        realised_from_sells += outcome
+        if outcome > 0:
+            wins += 1
+            gross_profit += outcome
+        elif outcome < 0:
+            losses += 1
+            gross_loss += abs(outcome)
+        else:
+            breakeven += 1
+        state["quantity"] -= quantity
+        state["cost"] -= quantity * average_cost
+        if state["quantity"] == 0:
+            state["cost"] = 0.0
+
+    return {
+        "summary": {
+            "open_positions": len(holdings),
+            "priced_positions": len(priced),
+            "unpriced_positions": unpriced_count,
+            "open_cost": open_cost,
+            "market_value": priced_value,
+            "unrealised_pnl": unrealised,
+            "realised_pnl": realised,
+            "dividend_gross": dividend_gross,
+            "dividend_tax": dividend_tax,
+            "dividend_net": dividend_net,
+            "combined_pnl": realised + unrealised + dividend_net,
+        },
+        "allocations": allocations,
+        "trading": {
+            "buy_sell_records": len(trades),
+            "sell_records": sell_count,
+            "winning_sells": wins,
+            "losing_sells": losses,
+            "breakeven_sells": breakeven,
+            "win_rate_pct": (wins / sell_count * 100.0) if sell_count else None,
+            "average_realised_per_sell": (realised_from_sells / sell_count) if sell_count else None,
+            "profit_factor": (gross_profit / gross_loss) if gross_loss else (None if gross_profit == 0 else float("inf")),
+        },
+    }
