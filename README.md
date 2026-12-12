@@ -37,7 +37,9 @@ The project runs locally on your computer. It does not require a VPS, public ser
     python -m bharattrade scan --symbols TCS --provider cache
 
     # Record a paper/research BUY or SELL transaction (no broker order is sent)
-    python -m bharattrade portfolio add --symbol TCS.NS --side BUY --quantity 4 --price 2500 --fees 20
+    # Plain symbols default to NSE; choose BSE explicitly when needed
+    python -m bharattrade portfolio add --symbol TCS --side BUY --quantity 4 --price 2500 --fees 20
+    python -m bharattrade portfolio add --symbol TCS --exchange BSE --side BUY --quantity 4 --price 2500
 
     # Show holdings, average cost, cached-price market value and P&L
     python -m bharattrade portfolio show
@@ -65,7 +67,8 @@ At least 50 daily candles are required by the technical scanner. Import historic
 - Local SQLite transaction ledger for BUY and SELL records
 - Weighted-average cost basis, realised P&L and open quantity
 - Unrealised P&L and market value when a cached closing price is available
-- Rejects sells larger than the recorded open quantity
+- Normalizes plain symbols to the selected exchange (.NS for NSE, .BO for BSE)
+- Rejects invalid/non-finite prices and fees, and sells larger than the recorded open quantity
 - Fees can be entered manually; taxes and statutory charges are not estimated automatically
 - Does not connect to a broker or place orders
 
