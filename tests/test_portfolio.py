@@ -6,6 +6,7 @@ import pandas as pd
 
 from bharattrade.portfolio import (
     get_dividend_history, get_dividend_summary, get_portfolio, get_portfolio_analytics,
+    get_portfolio_insights,
     get_trade_history, record_dividend, record_trade,
 )
 from bharattrade.storage import save_history
@@ -156,6 +157,42 @@ class PortfolioTests(unittest.TestCase):
             self.assertEqual(report["allocations"], [])
             self.assertIsNone(report["trading"]["win_rate_pct"])
             self.assertIsNone(report["trading"]["average_realised_per_sell"])
+
+
+    def test_insights_rank_open_returns_and_dividend_leader(self):
+        with tempfile.TemporaryDirectory() as folder:
+            db = Path(folder) / "portfolio.sqlite3"
+            record_trade("TCS", "BUY", 2, 100, "2026-01-02", db_path=db)
+            record_trade("ITC", "BUY", 2, 400, "2026-01-02", db_path=db)
+            dates = pd.date_range("2026-01-02", periods=2, freq="B")
+            for symbol, closes in (("TCS.NS", [100, 110]), ("ITC.NS", [400, 390])):
+                prices = pd.DataFrame({
+                    "Open": closes, "High": closes, "Low": closes,
+                    "Close": closes, "Volume": [1000, 1100],
+                }, index=dates)
+                save_history(symbol, prices, db_path=db)
+            record_dividend("ITC", 5, 2, "2026-02-01", db_path=db)
+            record_dividend("TCS", 2, 2, "2026-02-01", db_path=db)
+
+            report = get_portfolio_insights(db)
+            self.assertEqual(report["summary"]["tracked_symbols"], 2)
+            self.assertEqual(report["summary"]["open_positions"], 2)
+            self.assertEqual(report["leaders"]["strongest_open_return"]["symbol"], "TCS.NS")
+            self.assertEqual(report["leaders"]["weakest_open_return"]["symbol"], "ITC.NS")
+            self.assertEqual(report["leaders"]["dividend_leader"]["symbol"], "ITC.NS")
+            tcs = next(item for item in report["symbols"] if item["symbol"] == "TCS.NS")
+            self.assertAlmostEqual(tcs["unrealised_return_pct"], 10.0)
+            self.assertAlmostEqual(tcs["allocation_pct"], 22 / 100 * 100)
+
+    def test_insights_empty_ledger_returns_neutral_observation(self):
+        with tempfile.TemporaryDirectory() as folder:
+            db = Path(folder) / "portfolio.sqlite3"
+            report = get_portfolio_insights(db)
+            self.assertEqual(report["summary"]["tracked_symbols"], 0)
+            self.assertIsNone(report["leaders"]["strongest_open_return"])
+            self.assertIsNone(report["leaders"]["dividend_leader"])
+            self.assertTrue(any("No portfolio transactions" in note for note in report["observations"]))
+
 
 
 if __name__ == "__main__":
