@@ -2,7 +2,7 @@
 
 A local-first Indian-market trading research and paper-trading toolkit inspired by the upstream day-trader-skill project.
 
-## Current status — Portfolio Ledger v1
+## Current status — Portfolio Insights v0.7.0
 
 The project runs locally on your computer. It does not require a VPS, public server, static IP, broker account or paid API for its current features. No live order placement is implemented.
 
@@ -53,6 +53,9 @@ The project runs locally on your computer. It does not require a VPS, public ser
     # Review dividend payments and net cash totals
     python -m bharattrade portfolio dividends
 
+    # Per-symbol return, dividend and allocation observations
+    python -m bharattrade portfolio insights
+
 CSV format (header names are case-insensitive; INR suffixes are accepted):
 
     Date,Open,High,Low,Close,Volume
@@ -85,6 +88,10 @@ Yahoo's chart endpoint is an unofficial data source for this project, not a guar
 ## Portfolio analytics
 
 Run `python -m bharattrade portfolio analytics` to view open cost basis, cached market value, realised and unrealised P&L, net recorded dividends, holding allocation weights, and sell-record trading statistics. Unrealised P&L and allocation only include holdings with locally cached closing prices. Win rate treats each SELL record as one exit observation. Figures are ledger estimates, not live broker or tax statements.
+
+## Portfolio insights
+
+Run `python -m bharattrade portfolio insights` for a per-symbol breakdown of cached open-position return, realised P&L, recorded net dividends and allocation weight. It highlights the strongest and weakest priced open-position returns, largest allocation and largest recorded dividend total, plus simple concentration and missing-price observations. Returns are measured against the remaining open cost basis and are not annualised. Dividend totals are cash-ledger entries, not dividend yield; eligibility dates and historical capital are not modelled. This report is descriptive and does not generate buy/sell recommendations.
 
 ## Dividend ledger
 
