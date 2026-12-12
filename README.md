@@ -9,7 +9,7 @@ The project runs locally on your computer. It does not require a VPS, public ser
 ### Data options
 
 - Local SQLite cache: historical OHLCV candles are stored in data/market_data.sqlite3 (ignored by Git).
-- CSV import: import historical OHLCV files and scan them offline.
+- CSV import: import historical OHLCV files and scan them offline. The importer accepts standard Date/Open/High/Low/Close/Volume headers and INR-labelled headers such as Open (INR); when a Series column includes EQ rows, non-EQ rows are excluded.
 - Yahoo adapter: optional research-only fetch. Yahoo may delay, revise, restrict or rate-limit requests. HTTP 429 is detected and is not automatically retried.
 - Provider selection: auto uses local cache first and only fetches Yahoo on a cache miss; cache is offline-only; yahoo explicitly requests fresh data.
 
@@ -39,12 +39,12 @@ The project runs locally on your computer. It does not require a VPS, public ser
     # Scan imported data without network access
     python -m bharattrade scan --symbols TCS --provider cache
 
-CSV format (header names are case-insensitive):
+CSV format (header names are case-insensitive; INR suffixes are accepted):
 
     Date,Open,High,Low,Close,Volume
     2026-01-01,100,102,99,101,120000
 
-At least 50 daily candles are required by the technical scanner. Import your own licensed/exported historical data; ensure the symbol and exchange match the intended listing. Imported and cached data remain on your computer.
+At least 50 daily candles are required by the technical scanner. Import historical data you are entitled to use; ensure the symbol and exchange match the intended listing. Imported and cached data remain on your computer. A third-party example source is the [MarketScreen TCS raw OHLCV page](https://marketscreen.in/data/ohlcv/TCS/); check its coverage and data terms before use.
 
 ## Scanner
 
@@ -76,4 +76,4 @@ Research and paper trading only. No live order placement is implemented. Validat
     tests/             Offline tests
     docs/              Design and adaptation notes
 
-See THIRD_PARTY_NOTICES.md for attribution and licensing notes.
+Run local checks with `python -m unittest discover -s tests -v`. GitHub Actions also runs the suite on Python 3.10–3.13 for pushes and pull requests. See [the testing checklist](docs/TESTING_CHECKLIST.md) for the manual CSV-import and offline-scan exercise. See THIRD_PARTY_NOTICES.md for attribution and licensing notes.
