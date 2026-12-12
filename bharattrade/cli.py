@@ -99,6 +99,49 @@ def run_portfolio_dividends():
     print(f"TOTAL CASH DIVIDENDS: gross ₹{gross_total:.2f} | tax ₹{tax_total:.2f} | net ₹{gross_total-tax_total:.2f}")
 
 
+
+def run_portfolio_analytics():
+    from bharattrade.portfolio import get_portfolio_analytics
+    report = get_portfolio_analytics()
+    summary = report["summary"]
+    trading = report["trading"]
+
+    print("\\nBharatTrade AI | Portfolio Analytics")
+    print("Local ledger + latest locally cached daily closes (not live prices)")
+    print("-" * 58)
+    print(f"Open positions:             {summary['open_positions']}")
+    print(f"Positions with cached px:   {summary['priced_positions']}")
+    print(f"Positions without cached px:{summary['unpriced_positions']:>8}")
+    print(f"Open cost basis:            ₹{summary['open_cost']:,.2f}")
+    print(f"Cached market value:        ₹{summary['market_value']:,.2f}")
+    print(f"Unrealised P&L:             ₹{summary['unrealised_pnl']:,.2f}")
+    print(f"Realised P&L:               ₹{summary['realised_pnl']:,.2f}")
+    print(f"Net dividends:              ₹{summary['dividend_net']:,.2f}")
+    print(f"Combined P&L incl. dividends:₹{summary['combined_pnl']:,.2f}")
+
+    print("\\nAllocation by cached market value")
+    if not report["allocations"]:
+        print("No holdings have cached closing prices yet.")
+    else:
+        print(f"{'SYMBOL':<14} {'VALUE':>14} {'WEIGHT':>10} {'UNREAL P&L':>14}")
+        print("-" * 56)
+        for item in report["allocations"]:
+            print(f"{item['symbol']:<14} ₹{item['market_value']:>12,.2f} "
+                  f"{item['allocation_pct']:>9.2f}% ₹{item['unrealised_pnl']:>12,.2f}")
+
+    print("\\nTrading statistics (each SELL record is one exit observation)")
+    win_rate = f"{trading['win_rate_pct']:.1f}%" if trading["win_rate_pct"] is not None else "N/A"
+    avg = f"₹{trading['average_realised_per_sell']:,.2f}" if trading["average_realised_per_sell"] is not None else "N/A"
+    factor = trading["profit_factor"]
+    factor_text = "∞" if factor == float("inf") else (f"{factor:.2f}" if factor is not None else "N/A")
+    print(f"BUY/SELL records: {trading['buy_sell_records']} | SELL records: {trading['sell_records']}")
+    print(f"Winning / losing / breakeven sells: {trading['winning_sells']} / "
+          f"{trading['losing_sells']} / {trading['breakeven_sells']}")
+    print(f"Win rate: {win_rate} | Avg realised per sell: {avg} | Profit factor: {factor_text}")
+    if summary["unpriced_positions"]:
+        print("\\nNote: Combined P&L excludes unrealised P&L for positions without cached prices.")
+    print("Trading statistics are ledger estimates, not tax or broker statements.")
+
 def run_portfolio_history():
     from bharattrade.portfolio import get_trade_history
     rows = get_trade_history()
@@ -152,7 +195,7 @@ def main():
     div_add.add_argument("--tax", type=float, default=0.0, dest="tax_withheld",
                          help="Tax withheld in INR, if applicable")
     div_add.add_argument("--exchange", choices=("NSE", "BSE"), default="NSE")
-    portfolio_sub.add_parser("dividends", help="Show dividend payment history and totals")
+    portfolio_sub.add_parser("dividends", help="Show dividend payment history and totals")\n    portfolio_sub.add_parser("analytics", help="Show allocation, performance and trading statistics")
 
     args = parser.parse_args()
     if args.command in (None, "status"):
