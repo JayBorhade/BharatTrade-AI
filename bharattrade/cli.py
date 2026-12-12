@@ -82,7 +82,7 @@ def run_portfolio_dividend_add(symbol, amount_per_share, shares, payment_date, t
 def run_portfolio_dividends():
     from bharattrade.portfolio import get_dividend_history, get_dividend_summary
     rows = get_dividend_history()
-    print("\\nPortfolio cash dividends | Local ledger")
+    print("\nPortfolio cash dividends | Local ledger")
     if not rows:
         print("No dividends recorded.")
         return
@@ -115,7 +115,7 @@ def run_portfolio_history():
 
 def main():
     parser = argparse.ArgumentParser(description="BharatTrade AI - Indian market research toolkit")
-    parser.add_argument("--version", action="version", version="BharatTrade AI 0.4.0")
+    parser.add_argument("--version", action="version", version="BharatTrade AI 0.5.0")
     subs = parser.add_subparsers(dest="command")
     subs.add_parser("status", help="Show configuration and execution mode")
     scan = subs.add_parser("scan", help="Scan comma-separated NSE/BSE tickers")
