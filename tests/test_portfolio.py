@@ -46,17 +46,16 @@ class PortfolioTests(unittest.TestCase):
     def test_rejects_invalid_trade_values(self):
         with tempfile.TemporaryDirectory() as folder:
             db = Path(folder) / "portfolio.sqlite3"
-            for args in [
-                ("TCS", "HOLD", 1, 100),
-                ("TCS", "BUY", 0, 100),
-                ("TCS", "BUY", 1, 0),
-                ("TCS", "BUY", 1, 100),
-            ]:
-                with self.subTest(args=args):
-                    if args[-1] == 100 and args[2] == 1 and args[1] == "BUY":
-                        continue
+            invalid_trades = [
+                ("TCS", "HOLD", 1, 100, 0),
+                ("TCS", "BUY", 0, 100, 0),
+                ("TCS", "BUY", 1, 0, 0),
+                ("TCS", "BUY", 1, 100, -1),
+            ]
+            for symbol, side, quantity, price, fees in invalid_trades:
+                with self.subTest(side=side, quantity=quantity, price=price, fees=fees):
                     with self.assertRaises(ValueError):
-                        record_trade(*args, fees=-1 if args[1] == "BUY" else 0, db_path=db)
+                        record_trade(symbol, side, quantity, price, fees=fees, db_path=db)
 
     def test_trade_history_is_persisted(self):
         with tempfile.TemporaryDirectory() as folder:
