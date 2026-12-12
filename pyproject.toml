@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "bharattrade-ai"
-version = "0.3.0"
+version = "0.5.0"
 description = "Personal Indian-market trading research and paper-trading toolkit"
 requires-python = ">=3.10"
 dependencies = [
