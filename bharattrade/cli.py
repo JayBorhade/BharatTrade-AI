@@ -44,10 +44,11 @@ def run_csv_import(file_path, symbol, exchange):
     print(f"Imported {count} candles for {symbol.upper()} ({exchange}) into the local SQLite cache.")
 
 
-def run_portfolio_add(symbol, side, quantity, price, fees, trade_date):
+def run_portfolio_add(symbol, side, quantity, price, fees, trade_date, exchange="NSE"):
     from bharattrade.portfolio import record_trade
-    trade_id = record_trade(symbol, side, quantity, price, trade_date, fees)
-    print(f"Recorded {side} {quantity} {symbol.upper()} at ₹{price:.2f} (trade #{trade_id}).")
+    trade_id = record_trade(symbol, side, quantity, price, trade_date, fees, exchange=exchange)
+    suffix = ".BO" if exchange == "BSE" and "." not in symbol else (".NS" if "." not in symbol else "")
+    print(f"Recorded {side} {quantity} {symbol.upper()}{suffix} at ₹{price:.2f} (trade #{trade_id}).")
 
 
 def run_portfolio_show():
@@ -108,6 +109,8 @@ def main():
     add.add_argument("--price", required=True, type=float, help="Execution price in INR")
     add.add_argument("--fees", type=float, default=0.0, help="Brokerage/charges in INR")
     add.add_argument("--date", dest="trade_date", help="Trade date YYYY-MM-DD (defaults to today)")
+    add.add_argument("--exchange", choices=("NSE", "BSE"), default="NSE",
+                     help="Used when the symbol has no .NS or .BO suffix (default: NSE)")
     portfolio_sub.add_parser("show", help="Show current holdings and P&L")
     portfolio_sub.add_parser("history", help="Show recorded transactions")
 
@@ -120,7 +123,8 @@ def main():
         run_csv_import(args.file, args.symbol, args.exchange)
     elif args.command == "portfolio":
         if args.portfolio_command == "add":
-            run_portfolio_add(args.symbol, args.side, args.quantity, args.price, args.fees, args.trade_date)
+            run_portfolio_add(args.symbol, args.side, args.quantity, args.price, args.fees,
+                              args.trade_date, args.exchange)
         elif args.portfolio_command == "show":
             run_portfolio_show()
         elif args.portfolio_command == "history":
