@@ -2,7 +2,7 @@
 
 A local-first Indian-market trading research and paper-trading toolkit inspired by the upstream day-trader-skill project.
 
-## Current status — Data Infrastructure v2
+## Current status — Portfolio Ledger v1
 
 The project runs locally on your computer. It does not require a VPS, public server, static IP, broker account or paid API for its current features. No live order placement is implemented.
 
@@ -30,21 +30,27 @@ The project runs locally on your computer. It does not require a VPS, public ser
     # Strictly offline scan
     python -m bharattrade scan --exchange BSE --symbols RELIANCE,TCS --provider cache
 
-    # Force a fresh Yahoo request (may be rate-limited)
-    python -m bharattrade scan --symbols TCS --provider yahoo
-
     # Import a CSV into local SQLite
     python -m bharattrade import-csv --file .\data\TCS.csv --symbol TCS --exchange NSE
 
     # Scan imported data without network access
     python -m bharattrade scan --symbols TCS --provider cache
 
+    # Record a paper/research BUY or SELL transaction (no broker order is sent)
+    python -m bharattrade portfolio add --symbol TCS.NS --side BUY --quantity 4 --price 2500 --fees 20
+
+    # Show holdings, average cost, cached-price market value and P&L
+    python -m bharattrade portfolio show
+
+    # Review the transaction ledger
+    python -m bharattrade portfolio history
+
 CSV format (header names are case-insensitive; INR suffixes are accepted):
 
     Date,Open,High,Low,Close,Volume
     2026-01-01,100,102,99,101,120000
 
-At least 50 daily candles are required by the technical scanner. Import historical data you are entitled to use; ensure the symbol and exchange match the intended listing. Imported and cached data remain on your computer. A third-party example source is the [MarketScreen TCS raw OHLCV page](https://marketscreen.in/data/ohlcv/TCS/); check its coverage and data terms before use.
+At least 50 daily candles are required by the technical scanner. Import historical data you are entitled to use; ensure the symbol and exchange match the intended listing. Imported and cached data remain on your computer. A third-party example source is the MarketScreen TCS raw OHLCV page at https://marketscreen.in/data/ohlcv/TCS/; check its coverage and data terms before use.
 
 ## Scanner
 
@@ -54,6 +60,17 @@ At least 50 daily candles are required by the technical scanner. Import historic
 - Per-symbol error handling
 - Local SQLite cache and CSV-based offline research
 
+## Portfolio ledger
+
+- Local SQLite transaction ledger for BUY and SELL records
+- Weighted-average cost basis, realised P&L and open quantity
+- Unrealised P&L and market value when a cached closing price is available
+- Rejects sells larger than the recorded open quantity
+- Fees can be entered manually; taxes and statutory charges are not estimated automatically
+- Does not connect to a broker or place orders
+
+Portfolio P&L is an estimate based on entered transactions and the latest locally cached candle, not a live quote or tax statement.
+
 Yahoo's chart endpoint is an unofficial data source for this project, not a guaranteed or licensed real-time feed. Do not use it for live execution. Signals are not buy/sell recommendations.
 
 ## Roadmap
@@ -61,7 +78,7 @@ Yahoo's chart endpoint is an unofficial data source for this project, not a guar
 - Configurable watchlists and scanner filters
 - Trade planning with entry, stop-loss, target and INR position sizing
 - Backtesting with brokerage, taxes, slippage and corporate-action handling
-- Paper-trading ledger, journal and portfolio analytics
+- Dividend tracking and portfolio analytics
 - Optional broker-data integration only if it can be done without always-on infrastructure
 
 ## Safety
@@ -76,4 +93,4 @@ Research and paper trading only. No live order placement is implemented. Validat
     tests/             Offline tests
     docs/              Design and adaptation notes
 
-Run local checks with `python -m unittest discover -s tests -v`. GitHub Actions also runs the suite on Python 3.10–3.13 for pushes and pull requests. See [the testing checklist](docs/TESTING_CHECKLIST.md) for the manual CSV-import and offline-scan exercise. See THIRD_PARTY_NOTICES.md for attribution and licensing notes.
+Run local checks with python -m unittest discover -s tests -v. GitHub Actions also runs the suite on Python 3.10–3.13 for pushes and pull requests. See docs/TESTING_CHECKLIST.md for the manual CSV-import and offline-scan exercise. See THIRD_PARTY_NOTICES.md for attribution and licensing notes.
