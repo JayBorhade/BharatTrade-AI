@@ -22,34 +22,60 @@ def normalize_symbol(symbol: str, exchange: str = "NSE") -> str:
 
 def import_csv_history(file_path: str | Path, symbol: str, exchange: str = "NSE",
                        db_path=None) -> int:
-    """Import a Date,Open,High,Low,Close,Volume CSV into the local candle store."""
+    """Import OHLCV CSV data; supports MarketScreen's INR-labelled headers.
+
+    If a Series column is present and EQ rows exist, non-EQ rows (for example
+    BL block-deal records) are excluded so each trading date has one regular
+    equity candle.
+    """
     path = Path(file_path)
     if not path.is_file():
         raise FileNotFoundError(f"CSV file not found: {path}")
+
     frame = pd.read_csv(path)
-    frame.columns = [str(col).strip().lower() for col in frame.columns]
+    # Convert labels such as "Open (INR)" and "Volume" to canonical names.
+    normalized = {}
+    for column in frame.columns:
+        label = str(column).strip().lower()
+        label = label.split(" (", 1)[0].strip()
+        normalized[column] = label
+    frame = frame.rename(columns=normalized)
+
     if "date" not in frame.columns:
         first = frame.columns[0] if len(frame.columns) else ""
-        if first.startswith("unnamed"):
+        if str(first).startswith("unnamed"):
             frame = frame.rename(columns={first: "date"})
         else:
             raise ValueError("CSV needs a Date column (or an unnamed date/index column)")
+
     required = ["open", "high", "low", "close", "volume"]
     missing = [col for col in required if col not in frame.columns]
     if missing:
         raise ValueError(f"CSV missing required columns: {', '.join(missing)}")
+
+    if "series" in frame.columns:
+        series = frame["series"].astype(str).str.strip().str.upper()
+        if series.eq("EQ").any():
+            frame = frame.loc[series.eq("EQ")].copy()
     frame["date"] = pd.to_datetime(frame["date"], errors="coerce")
     for col in required:
         frame[col] = pd.to_numeric(frame[col], errors="coerce")
     frame = frame.dropna(subset=["date", *required])
+    frame = frame[(frame["open"] > 0) & (frame["high"] > 0) &
+                  (frame["low"] > 0) & (frame["close"] > 0) &
+                  (frame["volume"] >= 0)]
     if frame.empty:
         raise ValueError("CSV contains no valid OHLCV rows")
+
+    # The local candle store is keyed by symbol/date; keep the final regular
+    # session record if the source contains duplicate dates.
+    frame = frame.sort_values("date").drop_duplicates(subset=["date"], keep="last")
     frame = frame.set_index("date")
+    frame = frame[required]
     frame.columns = [col.title() for col in frame.columns]
     ticker = normalize_symbol(symbol, exchange)
     save_history(ticker, frame, source=f"CSV:{path.name}", db_path=db_path)
     return len(frame)
-
 def _fetch_yahoo_chart(ticker: str, period: str, interval: str) -> pd.DataFrame:
     """Fetch Yahoo chart data once; do not retry HTTP 429 responses."""
     url = f"https://query1.finance.yahoo.com/v8/finance/chart/{quote(ticker, safe='.')}"
