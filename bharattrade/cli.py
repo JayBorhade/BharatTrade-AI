@@ -195,7 +195,8 @@ def main():
     div_add.add_argument("--tax", type=float, default=0.0, dest="tax_withheld",
                          help="Tax withheld in INR, if applicable")
     div_add.add_argument("--exchange", choices=("NSE", "BSE"), default="NSE")
-    portfolio_sub.add_parser("dividends", help="Show dividend payment history and totals")\n    portfolio_sub.add_parser("analytics", help="Show allocation, performance and trading statistics")
+    portfolio_sub.add_parser("dividends", help="Show dividend payment history and totals")
+    portfolio_sub.add_parser("analytics", help="Show allocation, performance and trading statistics")
 
     args = parser.parse_args()
     if args.command in (None, "status"):
