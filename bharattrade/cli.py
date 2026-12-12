@@ -158,7 +158,7 @@ def run_portfolio_history():
 
 def main():
     parser = argparse.ArgumentParser(description="BharatTrade AI - Indian market research toolkit")
-    parser.add_argument("--version", action="version", version="BharatTrade AI 0.5.0")
+    parser.add_argument("--version", action="version", version="BharatTrade AI 0.6.0")
     subs = parser.add_subparsers(dest="command")
     subs.add_parser("status", help="Show configuration and execution mode")
     scan = subs.add_parser("scan", help="Scan comma-separated NSE/BSE tickers")
