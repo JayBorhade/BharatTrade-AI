@@ -5,7 +5,7 @@ from pathlib import Path
 import pandas as pd
 
 from bharattrade.portfolio import (
-    get_dividend_history, get_dividend_summary, get_portfolio,
+    get_dividend_history, get_dividend_summary, get_portfolio, get_portfolio_analytics,
     get_trade_history, record_dividend, record_trade,
 )
 from bharattrade.storage import save_history
@@ -117,6 +117,45 @@ class PortfolioTests(unittest.TestCase):
             self.assertEqual(len(history), 1)
             self.assertEqual(history[0]["symbol"], "RELIANCE.NS")
             self.assertEqual(history[0]["side"], "BUY")
+
+
+    def test_analytics_combines_open_pnl_realised_pnl_and_dividends(self):
+        with tempfile.TemporaryDirectory() as folder:
+            db = Path(folder) / "portfolio.sqlite3"
+            record_trade("TCS", "BUY", 10, 100, "2026-01-02", fees=10, db_path=db)
+            record_trade("TCS", "SELL", 4, 120, "2026-01-05", fees=2, db_path=db)
+            dates = pd.date_range("2026-01-02", periods=2, freq="B")
+            prices = pd.DataFrame({
+                "Open": [100, 110], "High": [105, 115], "Low": [99, 108],
+                "Close": [100, 110], "Volume": [1000, 1200],
+            }, index=dates)
+            save_history("TCS.NS", prices, db_path=db)
+            record_dividend("TCS", 2, 6, "2026-02-01", tax_withheld=1, db_path=db)
+
+            report = get_portfolio_analytics(db)
+            summary = report["summary"]
+            self.assertEqual(summary["open_positions"], 1)
+            self.assertAlmostEqual(summary["open_cost"], 606.0)
+            self.assertAlmostEqual(summary["market_value"], 660.0)
+            self.assertAlmostEqual(summary["unrealised_pnl"], 54.0)
+            self.assertAlmostEqual(summary["realised_pnl"], 74.0)
+            self.assertAlmostEqual(summary["dividend_net"], 11.0)
+            self.assertAlmostEqual(summary["combined_pnl"], 139.0)
+            self.assertAlmostEqual(report["allocations"][0]["allocation_pct"], 100.0)
+            self.assertEqual(report["trading"]["sell_records"], 1)
+            self.assertEqual(report["trading"]["winning_sells"], 1)
+            self.assertEqual(report["trading"]["win_rate_pct"], 100.0)
+
+    def test_analytics_handles_missing_cached_prices_and_no_sells(self):
+        with tempfile.TemporaryDirectory() as folder:
+            db = Path(folder) / "portfolio.sqlite3"
+            record_trade("ITC", "BUY", 2, 400, db_path=db)
+            report = get_portfolio_analytics(db)
+            self.assertEqual(report["summary"]["unpriced_positions"], 1)
+            self.assertEqual(report["summary"]["market_value"], 0)
+            self.assertEqual(report["allocations"], [])
+            self.assertIsNone(report["trading"]["win_rate_pct"])
+            self.assertIsNone(report["trading"]["average_realised_per_sell"])
 
 
 if __name__ == "__main__":
