@@ -106,7 +106,7 @@ def run_portfolio_analytics():
     summary = report["summary"]
     trading = report["trading"]
 
-    print("\\nBharatTrade AI | Portfolio Analytics")
+    print("\nBharatTrade AI | Portfolio Analytics")
     print("Local ledger + latest locally cached daily closes (not live prices)")
     print("-" * 58)
     print(f"Open positions:             {summary['open_positions']}")
@@ -119,7 +119,7 @@ def run_portfolio_analytics():
     print(f"Net dividends:              ₹{summary['dividend_net']:,.2f}")
     print(f"Combined P&L incl. dividends:₹{summary['combined_pnl']:,.2f}")
 
-    print("\\nAllocation by cached market value")
+    print("\nAllocation by cached market value")
     if not report["allocations"]:
         print("No holdings have cached closing prices yet.")
     else:
@@ -129,7 +129,7 @@ def run_portfolio_analytics():
             print(f"{item['symbol']:<14} ₹{item['market_value']:>12,.2f} "
                   f"{item['allocation_pct']:>9.2f}% ₹{item['unrealised_pnl']:>12,.2f}")
 
-    print("\\nTrading statistics (each SELL record is one exit observation)")
+    print("\nTrading statistics (each SELL record is one exit observation)")
     win_rate = f"{trading['win_rate_pct']:.1f}%" if trading["win_rate_pct"] is not None else "N/A"
     avg = f"₹{trading['average_realised_per_sell']:,.2f}" if trading["average_realised_per_sell"] is not None else "N/A"
     factor = trading["profit_factor"]
@@ -139,7 +139,7 @@ def run_portfolio_analytics():
           f"{trading['losing_sells']} / {trading['breakeven_sells']}")
     print(f"Win rate: {win_rate} | Avg realised per sell: {avg} | Profit factor: {factor_text}")
     if summary["unpriced_positions"]:
-        print("\\nNote: Combined P&L excludes unrealised P&L for positions without cached prices.")
+        print("\nNote: Combined P&L excludes unrealised P&L for positions without cached prices.")
     print("Trading statistics are ledger estimates, not tax or broker statements.")
 
 def run_portfolio_history():
