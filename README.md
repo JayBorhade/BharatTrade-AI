@@ -47,6 +47,12 @@ The project runs locally on your computer. It does not require a VPS, public ser
     # Review the transaction ledger
     python -m bharattrade portfolio history
 
+    # Record cash dividend received (gross amount is per-share x shares)
+    python -m bharattrade portfolio dividend add --symbol ITC --per-share 6.50 --shares 4 --date 2026-07-10 --tax 0
+
+    # Review dividend payments and net cash totals
+    python -m bharattrade portfolio dividends
+
 CSV format (header names are case-insensitive; INR suffixes are accepted):
 
     Date,Open,High,Low,Close,Volume
@@ -76,12 +82,20 @@ Portfolio P&L is an estimate based on entered transactions and the latest locall
 
 Yahoo's chart endpoint is an unofficial data source for this project, not a guaranteed or licensed real-time feed. Do not use it for live execution. Signals are not buy/sell recommendations.
 
+## Dividend ledger
+
+- Record cash dividends received per share and eligible share count
+- Store payment date, optional tax withheld, gross and net cash received
+- Review payment history and yearly totals grouped by symbol
+- Dividend records are separate from BUY/SELL trades and do not change share holdings
+- Enter actual cash received details; this is not an automatic corporate-actions feed or tax calculation
+
 ## Roadmap
 
 - Configurable watchlists and scanner filters
 - Trade planning with entry, stop-loss, target and INR position sizing
 - Backtesting with brokerage, taxes, slippage and corporate-action handling
-- Dividend tracking and portfolio analytics
+- Portfolio allocation, performance insights and trading statistics
 - Optional broker-data integration only if it can be done without always-on infrastructure
 
 ## Safety
