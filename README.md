@@ -2,9 +2,26 @@
 
 A personal Indian-market trading research and paper-trading toolkit inspired by [day-trader-skill](https://github.com/Jakeschincariol/day-trader-skill).
 
-## Status
+## Current status
 
-Initial scaffold. Indian-market adaptation is in progress.
+Scanner v1 is available for daily NSE/BSE equity research using Yahoo Finance data.
+
+## Scanner features
+
+- NSE (.NS) and BSE (.BO) ticker normalization
+- Daily historical OHLCV data
+- RSI (14), EMA (20/50), MACD and 20-day relative volume
+- Transparent bullish / neutral / bearish scoring with reasons
+- Per-symbol error handling so one unavailable ticker does not stop the scan
+
+Example:
+
+```powershell
+python -m bharattrade scan --symbols RELIANCE,TCS,INFY
+python -m bharattrade scan --exchange BSE --symbols RELIANCE,TCS
+```
+
+Yahoo Finance data may be delayed, incomplete, revised or unavailable for some symbols. The scanner uses daily candles and is intended for research and paper trading, not live intraday execution.
 
 ## Goals
 
@@ -32,12 +49,7 @@ py -3 -m venv .venv
 python -m pip install --upgrade pip
 pip install -e .
 python -m bharattrade status
-```
-
-If activation is blocked in PowerShell:
-```powershell
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-.\.venv\Scripts\Activate.ps1
+python -m unittest discover -s tests -v
 ```
 
 ## Layout
